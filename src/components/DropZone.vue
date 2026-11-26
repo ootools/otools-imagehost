@@ -6,6 +6,7 @@ const emit = defineEmits<{ files: [File[]] }>();
 const { t } = useI18n();
 const active = ref(false);
 const input = ref<HTMLInputElement | null>(null);
+let dragDepth = 0;
 
 function pick() {
   input.value?.click();
@@ -17,9 +18,29 @@ function onInput(event: Event) {
   (event.target as HTMLInputElement).value = '';
 }
 
+function onDragEnter(event: DragEvent) {
+  event.stopPropagation();
+  dragDepth += 1;
+  active.value = true;
+}
+
+function onDragOver(event: DragEvent) {
+  event.stopPropagation();
+  event.preventDefault();
+}
+
+function onDragLeave(event: DragEvent) {
+  event.stopPropagation();
+  dragDepth = Math.max(0, dragDepth - 1);
+  if (dragDepth === 0) active.value = false;
+}
+
 function onDrop(event: DragEvent) {
+  event.stopPropagation();
+  event.preventDefault();
+  dragDepth = 0;
   active.value = false;
-  const files = Array.from(event.dataTransfer?.files ?? []);
+  const files = Array.from(event.dataTransfer?.files ?? []).filter((file) => file.type.startsWith('image/'));
   if (files.length) emit('files', files);
 }
 
@@ -35,7 +56,7 @@ function onPaste(event: ClipboardEvent) {
   }
   if (files.length) {
     event.preventDefault();
-    emit('files', files);
+    emit('files', files.filter((file) => file.type.startsWith('image/')));
   }
 }
 
@@ -51,13 +72,21 @@ onUnmounted(() => window.removeEventListener('paste', onPaste));
     tabindex="0"
     @click="pick"
     @keydown.enter="pick"
-    @dragover.prevent="active = true"
-    @dragleave.prevent="active = false"
-    @drop.prevent="onDrop"
+    @dragenter="onDragEnter"
+    @dragover="onDragOver"
+    @dragleave="onDragLeave"
+    @drop="onDrop"
   >
     <div class="dropzone-icon">🖼️</div>
     <div class="dropzone-title">{{ t('drop.title') }}</div>
     <div class="dropzone-hint">{{ t('drop.hint') }}</div>
+    <div class="drop-chips">
+      <span class="drop-chip">PNG</span>
+      <span class="drop-chip">JPG</span>
+      <span class="drop-chip">WEBP</span>
+      <span class="drop-chip">GIF</span>
+      <span class="drop-chip">⌘V</span>
+    </div>
     <input ref="input" type="file" accept="image/*" multiple hidden @change="onInput" />
   </div>
 </template>

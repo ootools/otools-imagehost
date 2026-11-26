@@ -4,6 +4,7 @@ import type { HistoryEntry } from '../types.ts';
 import { searchHistory } from '../history.ts';
 import { formatBytes, formatTime } from '../format.ts';
 import { copyText } from '../linker.ts';
+import { getProvider } from '../providers/index.ts';
 import { useI18n } from '../i18n.ts';
 
 const props = defineProps<{ entries: HistoryEntry[] }>();
@@ -28,7 +29,8 @@ async function copy(entry: HistoryEntry) {
   <div v-else class="history-list">
     <div v-for="entry in visible" :key="entry.id" class="history-row">
       <span class="h-name" :title="entry.url">{{ entry.name }}</span>
-      <span class="h-meta">{{ t(`providers.${entry.provider}`) }} · {{ formatBytes(entry.size) }}</span>
+      <span class="provider-badge" :class="getProvider(entry.provider).group">{{ t(`providers.${entry.provider}`) }}</span>
+      <span class="h-meta">{{ formatBytes(entry.size) }}</span>
       <span class="h-meta">{{ formatTime(entry.createdAt) }}</span>
       <button class="btn mini" @click="copy(entry)">{{ t('action.copy') }}</button>
       <button class="btn mini ghost danger" @click="emit('remove', entry.id)">×</button>

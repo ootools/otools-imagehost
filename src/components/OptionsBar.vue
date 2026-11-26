@@ -13,7 +13,7 @@ function patchSettings(patch: Partial<PluginConfig['settings']>) {
 
 <template>
   <div class="options-grid">
-    <label class="checkbox">
+    <label class="checkbox switch">
       <input
         type="checkbox"
         :checked="model.settings.format === 'webp'"
@@ -21,7 +21,7 @@ function patchSettings(patch: Partial<PluginConfig['settings']>) {
       />
       {{ t('options.compress') }}
     </label>
-    <label class="checkbox">
+    <label class="checkbox switch">
       <input
         type="checkbox"
         :checked="model.settings.githubCdn"
@@ -40,7 +40,7 @@ function patchSettings(patch: Partial<PluginConfig['settings']>) {
           :value="model.settings.maxDimension"
           @input="patchSettings({ maxDimension: Number(($event.target as HTMLInputElement).value) })"
         />
-        <span class="ih-muted">{{ model.settings.maxDimension }}px</span>
+        <span class="range-pill">{{ model.settings.maxDimension }}px</span>
       </div>
     </div>
     <div class="field">
@@ -54,7 +54,7 @@ function patchSettings(patch: Partial<PluginConfig['settings']>) {
           :value="model.settings.quality"
           @input="patchSettings({ quality: Number(($event.target as HTMLInputElement).value) })"
         />
-        <span class="ih-muted">{{ Math.round(model.settings.quality * 100) }}%</span>
+        <span class="range-pill">{{ Math.round(model.settings.quality * 100) }}%</span>
       </div>
     </div>
     <div class="field">

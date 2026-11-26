@@ -26,6 +26,7 @@ const latest = ref<UploadResult | undefined>();
 const showSettings = ref(false);
 const toast = ref('');
 const busy = ref(false);
+const dragDepth = ref(0);
 
 const isMock =
   typeof import.meta.env !== 'undefined' &&
@@ -133,11 +134,47 @@ function providerLabel(id: ProviderId): string {
   return t(getProvider(id).i18nKey);
 }
 
+/* 整窗拖拽：拖到面板任意位置都能上传；DropZone 内部会阻止冒泡，避免重复添加。 */
+function hasFiles(event: DragEvent): boolean {
+  return Array.from(event.dataTransfer?.types ?? []).includes('Files');
+}
+
+function onDragEnter(event: DragEvent) {
+  if (!hasFiles(event)) return;
+  dragDepth.value += 1;
+}
+
+function onDragOver(event: DragEvent) {
+  if (!hasFiles(event)) return;
+  event.preventDefault();
+}
+
+function onDragLeave(event: DragEvent) {
+  if (!hasFiles(event)) return;
+  dragDepth.value = Math.max(0, dragDepth.value - 1);
+}
+
+function onWindowDrop(event: DragEvent) {
+  if (!hasFiles(event)) return;
+  event.preventDefault();
+  dragDepth.value = 0;
+  const files = Array.from(event.dataTransfer?.files ?? []).filter((file) => file.type.startsWith('image/'));
+  if (files.length) onFiles(files);
+}
+
 onMounted(() => {
+  window.addEventListener('dragenter', onDragEnter);
+  window.addEventListener('dragover', onDragOver);
+  window.addEventListener('dragleave', onDragLeave);
+  window.addEventListener('drop', onWindowDrop);
   if (isMock) notify(t('hint.mock'));
 });
 
 onUnmounted(() => {
+  window.removeEventListener('dragenter', onDragEnter);
+  window.removeEventListener('dragover', onDragOver);
+  window.removeEventListener('dragleave', onDragLeave);
+  window.removeEventListener('drop', onWindowDrop);
   for (const url of previews) URL.revokeObjectURL(url);
   previews.clear();
   if (toastTimer) clearTimeout(toastTimer);
@@ -148,13 +185,13 @@ onUnmounted(() => {
   <div class="ih-app">
     <header class="ih-header">
       <div class="ih-brand">
-        <span>🖼️</span>
-        <span>{{ t('appName') }}</span>
+        <span class="brand-badge">🖼️</span>
+        <span class="brand-title">{{ t('appName') }}<span class="brand-sub">Image Host</span></span>
         <span class="ih-tagline">{{ t('tagline') }}</span>
       </div>
       <span class="ih-spacer" />
       <ProviderPicker v-model="provider" :config="config" />
-      <button class="btn mini" @click="showSettings = true">⚙ {{ t('action.settings') }}</button>
+      <button class="btn mini" :title="t('action.settings')" @click="showSettings = true">⚙</button>
     </header>
 
     <main class="ih-main">
@@ -162,11 +199,14 @@ onUnmounted(() => {
         <div class="ih-banner">{{ t('privacyNote') }}</div>
         <div class="ih-banner warn" v-if="provider === 'catbox'">{{ t('hint.catboxNotice') }}</div>
         <div class="ih-card">
-          <div class="ih-card-title">{{ t('label.upload') }}</div>
+          <div>
+            <div class="ih-card-title">{{ t('label.upload') }}</div>
+            <div class="eyebrow" style="margin: 4px 0 0 12px">{{ t('label.uploadHint') }}</div>
+          </div>
           <DropZone @files="onFiles" />
           <OptionsBar v-model="config" />
           <button class="btn primary" :disabled="queue.every((item) => item.status !== 'pending')" @click="processQueue">
-            {{ t('action.upload') }}
+            {{ t('action.upload') }} →
           </button>
         </div>
         <div class="ih-card">
@@ -192,9 +232,17 @@ onUnmounted(() => {
             @clear="history = clearHistory()"
           />
         </div>
-        <div class="ih-muted">{{ t('label.currentProvider') }}: {{ providerLabel(provider) }}</div>
+        <div class="ih-muted footer-note">{{ t('label.currentProvider') }}: {{ providerLabel(provider) }}</div>
       </section>
     </main>
+
+    <div v-if="dragDepth > 0" class="global-drop">
+      <div class="global-drop-inner">
+        <div class="gd-icon">⬇</div>
+        <div class="gd-title">{{ t('drop.overlayTitle') }}</div>
+        <div class="gd-hint">{{ t('drop.overlayHint') }}</div>
+      </div>
+    </div>
 
     <SettingsPanel v-if="showSettings" v-model="config" @close="showSettings = false" />
     <div v-if="toast" class="toast">{{ toast }}</div>
@@ -202,9 +250,5 @@ onUnmounted(() => {
 </template>
 
 <style scoped>
-.toast {
-  position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%);
-  background: var(--ih-accent); color: #fff; padding: 8px 16px; border-radius: 8px; z-index: 30;
-  box-shadow: 0 6px 20px rgb(0 0 0 / .18); font-size: 13px;
-}
+.footer-note { text-align: right; padding-right: 3px; }
 </style>

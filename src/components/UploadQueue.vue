@@ -23,10 +23,13 @@ function statusLabel(item: QueueItem): string {
       <div v-else class="thumb" />
       <div class="info">
         <div class="name">{{ item.name }}</div>
-        <div class="sub">{{ formatBytes(item.size) }} · {{ statusLabel(item) }}</div>
+        <div class="sub">
+          {{ formatBytes(item.size) }}
+          <span class="status-pill" :class="item.status"><span class="status-dot" :class="item.status" />{{ statusLabel(item) }}</span>
+        </div>
+        <div v-if="item.status === 'uploading'" class="queue-progress" />
         <div v-if="item.errorKey" class="queue-error">{{ t(item.errorKey) }} {{ item.errorMessage ?? '' }}</div>
       </div>
-      <span class="status-dot" :class="item.status" />
       <button v-if="item.status === 'error'" class="btn mini" @click="emit('retry', index)">{{ t('action.retry') }}</button>
       <button class="btn mini ghost" @click="emit('remove', index)">×</button>
     </div>

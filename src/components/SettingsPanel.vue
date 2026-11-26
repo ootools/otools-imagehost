@@ -51,7 +51,7 @@ function clearSecrets() {
 
       <div v-for="provider in configured" :key="provider.id" class="settings-group">
         <h4>
-          <label class="checkbox">
+          <label class="checkbox switch">
             <input
               type="checkbox"
               :checked="model.enabled[provider.id] !== false"
@@ -106,7 +106,7 @@ function clearSecrets() {
           <label>{{ t('cred.tmpfilesExpire') }}</label>
           <input class="ih-input" type="number" min="60" max="172800" :value="model.settings.tmpfilesExpire" @input="patchSettings({ tmpfilesExpire: Number(($event.target as HTMLInputElement).value) })" />
         </div>
-        <label class="checkbox">
+        <label class="checkbox switch">
           <input type="checkbox" :checked="model.settings.smmsBearer" @change="patchSettings({ smmsBearer: ($event.target as HTMLInputElement).checked })" />
           {{ t('settings.smmsBearer') }}
         </label>

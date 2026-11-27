@@ -135,6 +135,12 @@ a:hover { text-decoration: underline; }
   font-size: 11px; color: var(--ih-text-2); overflow: hidden; white-space: nowrap;
 }
 .ih-stage-meta .dim { color: var(--ih-text-3); overflow: hidden; text-overflow: ellipsis; }
+.ih-stage-meta.is-error { color: var(--ih-danger); }
+.ih-stage-meta.is-error .err-title { color: var(--ih-danger); flex: none; }
+.ih-stage-meta.is-error .err-detail {
+  color: var(--ih-text-3); overflow: hidden; text-overflow: ellipsis;
+  font-family: var(--otools-font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+}
 
 /* 投放舞台（空态） */
 .dropzone {

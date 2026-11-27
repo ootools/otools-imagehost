@@ -1,4 +1,4 @@
-import { invoke, isOtoolsPluginRuntime } from 'otools-plugin-sdk/runtime';
+import { invoke, invokeTauri } from 'otools-plugin-sdk/runtime';
 import type { Header, HttpResult, PreparedRequest } from './types.ts';
 import { UploadError } from './types.ts';
 import { base64ToBytes, bytesToBase64 } from './signers/crypto.ts';
@@ -14,6 +14,13 @@ interface HostHttpResponse {
   headers?: Header[];
   content_type?: string;
   final_url?: string;
+}
+
+/** 依赖注入点：真实运行使用 SDK 的 invoke / invokeTauri 与全局 fetch，测试可替换。 */
+export interface HostTransportDeps {
+  invoke?: (command: string, payload?: Record<string, unknown>) => Promise<unknown>;
+  invokeTauri?: (command: string, payload?: unknown) => Promise<unknown>;
+  fetcher?: typeof fetch;
 }
 
 function toHeaderRecord(headers: Header[] | undefined): Record<string, string> {
@@ -33,58 +40,116 @@ function decodeBase64Utf8(value: string | undefined): string | null {
   }
 }
 
-export function createHostTransport(): Transport {
+function errorText(error: unknown): string {
+  if (error instanceof Error) return error.message;
+  if (typeof error === 'string') return error;
+  try {
+    return JSON.stringify(error);
+  } catch {
+    return String(error);
+  }
+}
+
+/** 宿主已收到请求、但传输失败（网络 / 代理 / DNS / 超时）。 */
+function isNetworkError(text: string): boolean {
+  return /请求失败|读取响应失败|初始化 HTTP 客户端失败|URL |代理|proxy|timeout|timed out|connect|dns|network|连接|超时|无法解析|failed to fetch|cors|fetch failed/i.test(
+    text,
+  );
+}
+
+function buildHostRequest(request: PreparedRequest) {
+  const body =
+    request.bodyType === 'binary'
+      ? bytesToBase64(request.body as Uint8Array)
+      : typeof request.body === 'string'
+        ? request.body
+        : '';
+  return {
+    id: '',
+    name: 'imagehost',
+    method: request.method,
+    url: request.url,
+    headers: request.headers.map((header) => ({
+      key: header.key,
+      value: header.value,
+      enabled: header.enabled !== false,
+    })),
+    cookies: [],
+    params: [],
+    body_type: request.bodyType,
+    body,
+    timeout_secs: request.timeoutSecs ?? 60,
+    follow_redirects: true,
+  };
+}
+
+function decodeHostResponse(response: HostHttpResponse | null | undefined): HttpResult {
+  if (!response || !Number(response.status)) {
+    throw new Error('宿主 HTTP 返回空响应');
+  }
+  const text = response.body_text ?? decodeBase64Utf8(response.body_base64);
+  return {
+    status: Number(response.status),
+    text,
+    bodyBase64: String(response.body_base64 ?? ''),
+    headers: toHeaderRecord(response.headers),
+    contentType: String(response.content_type ?? ''),
+    finalUrl: response.final_url,
+  };
+}
+
+/**
+ * 宿主 HTTP，按优先级依次尝试三条通道：
+ *   1) window.otools.invoke —— 宿主分流，自动走系统代理（首选）；
+ *   2) invokeTauri          —— 直连 Tauri，老宿主没有 otools.invoke 时兜底；
+ *   3) 浏览器 fetch         —— 纯浏览器预览 / 前两条都不可用时兜底（对有 CORS 的图床有效）。
+ * 只有三条全失败才抛错；错误按真实原因归类，detail 保留每一条的失败原因。
+ */
+export function createHostTransport(deps: HostTransportDeps = {}): Transport {
+  const doInvoke = deps.invoke ?? invoke;
+  const doInvokeTauri = deps.invokeTauri ?? invokeTauri;
+  const browser = createBrowserTransport(deps.fetcher);
+
   return {
     async send(request) {
-      const body =
-        request.bodyType === 'binary'
-          ? bytesToBase64(request.body as Uint8Array)
-          : typeof request.body === 'string'
-            ? request.body
-            : '';
-      let response: HostHttpResponse;
+      const payload = { request: buildHostRequest(request) };
+      const failures: string[] = [];
+      // 归类只依据宿主两条通道的真实错误：浏览器 fetch 在 webview 里失败（无 CORS）是常态，不参与判定。
+      const hostErrors: string[] = [];
+
       try {
-        response = await invoke<HostHttpResponse>('otools_host_http_send', {
-          request: {
-            id: '',
-            name: 'imagehost',
-            method: request.method,
-            url: request.url,
-            headers: request.headers.map((header) => ({
-              key: header.key,
-              value: header.value,
-              enabled: header.enabled !== false,
-            })),
-            cookies: [],
-            params: [],
-            body_type: request.bodyType,
-            body,
-            timeout_secs: request.timeoutSecs ?? 60,
-            follow_redirects: true,
-          },
-        });
+        return decodeHostResponse((await doInvoke('otools_host_http_send', payload)) as HostHttpResponse);
       } catch (error) {
-        throw new UploadError(
-          'host_http_unavailable',
-          'error.host_http_unavailable',
-          error instanceof Error ? error.message.slice(0, 160) : undefined,
-        );
+        const text = errorText(error);
+        failures.push(`宿主通道: ${text}`);
+        hostErrors.push(text);
       }
-      const text = response?.body_text ?? decodeBase64Utf8(response?.body_base64);
-      return {
-        status: Number(response?.status ?? 0),
-        text,
-        bodyBase64: String(response?.body_base64 ?? ''),
-        headers: toHeaderRecord(response?.headers),
-        contentType: String(response?.content_type ?? ''),
-        finalUrl: response?.final_url,
-      };
+
+      try {
+        return decodeHostResponse((await doInvokeTauri('otools_host_http_send', payload)) as HostHttpResponse);
+      } catch (error) {
+        const text = errorText(error);
+        failures.push(`Tauri 通道: ${text}`);
+        hostErrors.push(text);
+      }
+
+      try {
+        return await browser.send(request);
+      } catch (error) {
+        failures.push(`浏览器通道: ${errorText(error)}`);
+      }
+
+      const detail = failures.join(' | ').slice(0, 300);
+      const network = hostErrors.some((line) => isNetworkError(line));
+      throw network
+        ? new UploadError('network', 'error.network', detail)
+        : new UploadError('host_http_unavailable', 'error.host_http_unavailable', detail);
     },
   };
 }
 
-/** DEV / 浏览器预览回退；绝大多数图床无 CORS 头，生产环境必须走宿主 HTTP。 */
-export function createBrowserTransport(): Transport {
+/** DEV / 浏览器预览回退；生产环境经 createHostTransport 内部也会尝试 fetch。 */
+export function createBrowserTransport(fetcher: typeof fetch = fetch): Transport {
   return {
     async send(request) {
       const headers = new Headers();
@@ -98,7 +163,7 @@ export function createBrowserTransport(): Transport {
       } else if (request.bodyType === 'json' && typeof request.body === 'string') {
         init.body = request.body;
       }
-      const response = await fetch(request.url, init);
+      const response = await fetcher(request.url, init);
       const buffer = await response.arrayBuffer();
       const bytes = new Uint8Array(buffer);
       const record: Record<string, string> = {};
@@ -130,31 +195,11 @@ export function createMockTransport(resolve: MockResolver): Transport {
 
 export function canUseHostHttp(): boolean {
   if (typeof window === 'undefined') return false;
-  const globals = window as unknown as { __TAURI_INTERNALS__?: unknown };
-  return Boolean(globals.__TAURI_INTERNALS__) || isOtoolsPluginRuntime();
+  return Boolean((window as { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__);
 }
 
-function isDev(): boolean {
-  try {
-    return Boolean(import.meta.env?.DEV);
-  } catch {
-    return false;
-  }
-}
-
-/** 生产环境只用宿主 HTTP；DEV 下 invoke 失败时回退浏览器 fetch 以便调试。 */
+/** 生产与 DEV 统一走多通道 host transport；mock 由调用方显式传入。 */
 export function createDefaultTransport(resolveMock?: MockResolver): Transport {
   if (resolveMock) return createMockTransport(resolveMock);
-  const host = createHostTransport();
-  if (!isDev()) return host;
-  return {
-    async send(request) {
-      try {
-        return await host.send(request);
-      } catch (error) {
-        console.warn('[imagehost] host http failed, falling back to fetch:', error);
-        return createBrowserTransport().send(request);
-      }
-    },
-  };
+  return createHostTransport();
 }

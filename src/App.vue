@@ -112,7 +112,9 @@ async function processQueue() {
         item.status = 'error';
         if (error instanceof UploadError) {
           item.errorKey = error.hintKey;
-          item.errorMessage = error.status ? `HTTP ${error.status}` : '';
+          item.errorMessage = error.message && error.message !== error.hintKey
+            ? error.message.slice(0, 200)
+            : error.status ? `HTTP ${error.status}` : '';
         } else {
           item.errorKey = 'error.network';
           item.errorMessage = error instanceof Error ? error.message.slice(0, 120) : '';
@@ -295,7 +297,11 @@ onUnmounted(() => {
           </div>
         </div>
 
-        <div class="ih-stage-meta" v-if="activeResult">
+        <div class="ih-stage-meta is-error" v-if="activeItem?.status === 'error'">
+          <span class="err-title">{{ activeItem.errorKey ? t(activeItem.errorKey) : t('status.error') }}</span>
+          <span v-if="activeItem.errorMessage" class="err-detail">{{ activeItem.errorMessage }}</span>
+        </div>
+        <div class="ih-stage-meta" v-else-if="activeResult">
           <span>{{ activeResult?.name }} · {{ formatBytes(activeResult?.size ?? 0) }} · {{ t(activeProvider.i18nKey) }}</span>
           <span v-if="compressedFrom" class="dim">{{ t('ui.compressedFrom', { from: compressedFrom }) }}</span>
         </div>
@@ -346,7 +352,7 @@ onUnmounted(() => {
       <span class="ih-spacer" />
       <span class="params">{{ t('ui.params', { rule: config.settings.filenameRule }) }}</span>
       <span class="dot" />
-      <span class="version">v0.1.2</span>
+      <span class="version">v0.1.3</span>
     </footer>
 
     <!-- 抽屉：历史 / 设置 -->

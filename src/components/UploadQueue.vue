@@ -10,8 +10,15 @@ const { t } = useI18n();
 function statusLabel(item: QueueItem): string {
   if (item.status === 'uploading') return t('status.uploading');
   if (item.status === 'done') return `${t('status.done')} · ${formatBytes(item.size)}`;
-  if (item.status === 'error') return `${t('status.error')}${item.errorKey ? ' · ' + t(item.errorKey) : ''}`;
+  if (item.status === 'error') {
+    const hint = item.errorKey ? t(item.errorKey) : t('status.error');
+    return item.errorMessage ? `${hint} · ${item.errorMessage}` : hint;
+  }
   return t('status.pending');
+}
+function itemTitle(item: QueueItem): string {
+  const base = `${item.name} · ${formatBytes(item.size)}`;
+  return item.status === 'error' && item.errorMessage ? `${base}\n${item.errorMessage}` : base;
 }
 function statusClass(item: QueueItem): string {
   if (item.status === 'done' && props.selected < 0) return 'selected';
@@ -32,7 +39,7 @@ function statusClass(item: QueueItem): string {
       :key="item.id"
       class="film-item"
       :class="{ selected: selected === index }"
-      :title="`${item.name} · ${formatBytes(item.size)}`"
+      :title="itemTitle(item)"
       @click="emit('select', index)"
     >
       <img v-if="item.previewUrl" class="thumb" :src="item.previewUrl" alt="" />

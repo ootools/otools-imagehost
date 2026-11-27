@@ -35,7 +35,7 @@ OTools 的独立图床插件（独立仓库，与宿主 `OTools` 仓平级）。
 
 ## 隐私与网络
 
-- 网络请求走宿主 `otools_host_http_send`（支持系统代理），生产环境不使用浏览器 `fetch`（多数图床无 CORS 头）。
+- 网络请求按优先级尝试三条通道：宿主 `otools_host_http_send`（`window.otools.invoke`，支持系统代理）→ 直连 Tauri `invokeTauri`（兼容老宿主 apiVersion<2）→ 浏览器 `fetch`（纯预览/有 CORS 的图床兜底）；全失败时按真实原因归类并显示每一条通道的失败详情。
 - 哈希/HMAC 使用纯 JS 实现，不依赖 WebCrypto；不使用任何厂商 SDK，不上传除目标图床以外的任何服务。
 
 ## 开发
@@ -47,7 +47,7 @@ npm run test:src     # 逻辑单测（签名/ multipart / 链接 / 配置 / prov
 npm test             # 发布脚本回归测试
 npm run typecheck
 npm run build
-npm run pack         # dist-pack/otools-imagehost-0.1.2.oplg + SHA256SUMS + meta.json
+npm run pack         # dist-pack/otools-imagehost-0.1.3.oplg + SHA256SUMS + meta.json
 npm run preview      # 静态托管 dist/（6585）
 npm run market:preflight
 ```
@@ -56,7 +56,7 @@ npm run market:preflight
 
 ## 发布
 
-仓库需先配三件套：`release` environment、`XYCLOUD_PAT` secret、仓库变量 `OTOOLS_PUBLISH_MARKET=true`。推送轻量标签 `v0.1.2` 触发 `release-plugin.yml`，单合包 `.oplg`（`packageMode=0`）上传 Release 并上架；不要移动已发布过的标签。
+仓库需先配三件套：`release` environment、`XYCLOUD_PAT` secret、仓库变量 `OTOOLS_PUBLISH_MARKET=true`。推送轻量标签 `v0.1.3` 触发 `release-plugin.yml`，单合包 `.oplg`（`packageMode=0`）上传 Release 并上架；不要移动已发布过的标签。
 
 ## 排错
 

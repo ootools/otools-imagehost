@@ -1,48 +1,9 @@
 <script setup lang="ts">
-import { onMounted, onUnmounted, ref } from 'vue';
+import { onMounted, onUnmounted } from 'vue';
 import { useI18n } from '../i18n.ts';
 
-const emit = defineEmits<{ files: [File[]] }>();
+const emit = defineEmits<{ pick: []; files: [File[]] }>();
 const { t } = useI18n();
-const active = ref(false);
-const input = ref<HTMLInputElement | null>(null);
-let dragDepth = 0;
-
-function pick() {
-  input.value?.click();
-}
-
-function onInput(event: Event) {
-  const files = Array.from((event.target as HTMLInputElement).files ?? []);
-  if (files.length) emit('files', files);
-  (event.target as HTMLInputElement).value = '';
-}
-
-function onDragEnter(event: DragEvent) {
-  event.stopPropagation();
-  dragDepth += 1;
-  active.value = true;
-}
-
-function onDragOver(event: DragEvent) {
-  event.stopPropagation();
-  event.preventDefault();
-}
-
-function onDragLeave(event: DragEvent) {
-  event.stopPropagation();
-  dragDepth = Math.max(0, dragDepth - 1);
-  if (dragDepth === 0) active.value = false;
-}
-
-function onDrop(event: DragEvent) {
-  event.stopPropagation();
-  event.preventDefault();
-  dragDepth = 0;
-  active.value = false;
-  const files = Array.from(event.dataTransfer?.files ?? []).filter((file) => file.type.startsWith('image/'));
-  if (files.length) emit('files', files);
-}
 
 function onPaste(event: ClipboardEvent) {
   const files = Array.from(event.clipboardData?.files ?? []);
@@ -65,28 +26,17 @@ onUnmounted(() => window.removeEventListener('paste', onPaste));
 </script>
 
 <template>
-  <div
-    class="dropzone"
-    :class="{ active }"
-    role="button"
-    tabindex="0"
-    @click="pick"
-    @keydown.enter="pick"
-    @dragenter="onDragEnter"
-    @dragover="onDragOver"
-    @dragleave="onDragLeave"
-    @drop="onDrop"
-  >
-    <div class="dropzone-icon">🖼️</div>
-    <div class="dropzone-title">{{ t('drop.title') }}</div>
-    <div class="dropzone-hint">{{ t('drop.hint') }}</div>
-    <div class="drop-chips">
-      <span class="drop-chip">PNG</span>
-      <span class="drop-chip">JPG</span>
-      <span class="drop-chip">WEBP</span>
-      <span class="drop-chip">GIF</span>
-      <span class="drop-chip">⌘V</span>
+  <div class="dropzone" role="button" tabindex="0" @click="emit('pick')" @keydown.enter="emit('pick')">
+    <div class="dropzone-icon">
+      <svg viewBox="0 0 56 56" fill="none" aria-hidden="true">
+        <rect width="56" height="56" rx="16" fill="var(--ih-active)" />
+        <path d="M28 36V20m0 0l-6 6m6-6l6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+        <path d="M18 36v2.5A3.5 3.5 0 0021.5 42h13a3.5 3.5 0 003.5-3.5V36" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+      </svg>
     </div>
-    <input ref="input" type="file" accept="image/*" multiple hidden @change="onInput" />
+    <div class="dropzone-title">{{ t('ui.dropTitle') }}</div>
+    <div class="dropzone-hint">{{ t('ui.dropHint') }}</div>
+    <button class="btn" @click.stop="emit('pick')">{{ t('ui.chooseFile') }}</button>
+    <div class="dropzone-formats">PNG · JPG · WEBP · GIF &nbsp; · &nbsp; {{ t('ui.pasteTip') }}</div>
   </div>
 </template>

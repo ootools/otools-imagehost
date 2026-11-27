@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, onUnmounted, ref, watch } from 'vue';
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import type { HistoryEntry, PluginConfig, ProviderId, QueueItem, UploadResult } from './types.ts';
 import { UploadError } from './types.ts';
 import { loadConfig, saveConfig } from './config.ts';
@@ -8,10 +8,11 @@ import { createDefaultTransport } from './transport.ts';
 import { mockResolverFromLocation } from './mock/data.ts';
 import { uploadOne } from './upload.ts';
 import { getProvider } from './providers/index.ts';
+import { buildLinks } from './linker.ts';
+import { formatBytes, formatTime } from './format.ts';
 import { useI18n } from './i18n.ts';
 import ProviderPicker from './components/ProviderPicker.vue';
 import DropZone from './components/DropZone.vue';
-import OptionsBar from './components/OptionsBar.vue';
 import UploadQueue from './components/UploadQueue.vue';
 import ResultLinks from './components/ResultLinks.vue';
 import HistoryPanel from './components/HistoryPanel.vue';
@@ -23,10 +24,14 @@ const history = ref<HistoryEntry[]>(loadHistory());
 const provider = ref<ProviderId>(config.value.defaultProvider);
 const queue = ref<QueueItem[]>([]);
 const latest = ref<UploadResult | undefined>();
-const showSettings = ref(false);
+const pinned = ref<UploadResult | undefined>();
+const selectedIndex = ref(-1);
+const drawer = ref<'' | 'history' | 'settings'>('');
 const toast = ref('');
 const busy = ref(false);
 const dragDepth = ref(0);
+const dragCount = ref(0);
+const fileInput = ref<HTMLInputElement | null>(null);
 
 const isMock =
   typeof import.meta.env !== 'undefined' &&
@@ -47,19 +52,15 @@ function notify(message: string) {
 }
 
 function onFiles(files: File[]) {
+  if (!files.length) return;
+  const start = queue.value.length;
   for (const file of files) {
     const id = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
     const previewUrl = file.type.startsWith('image/') ? URL.createObjectURL(file) : undefined;
     if (previewUrl) previews.add(previewUrl);
-    queue.value.push({
-      id,
-      file,
-      name: file.name,
-      size: file.size,
-      status: 'pending',
-      previewUrl,
-    });
+    queue.value.push({ id, file, name: file.name, size: file.size, status: 'pending', previewUrl });
   }
+  if (selectedIndex.value < 0) selectedIndex.value = start;
   void processQueue();
 }
 
@@ -84,6 +85,8 @@ async function processQueue() {
         item.result = result;
         item.errorKey = undefined;
         latest.value = result;
+        pinned.value = undefined;
+        if (selectedIndex.value < 0) selectedIndex.value = index;
         history.value = addHistory(
           {
             id: newEntryId(),
@@ -128,38 +131,91 @@ function remove(index: number) {
     URL.revokeObjectURL(item.previewUrl);
     previews.delete(item.previewUrl);
   }
+  if (selectedIndex.value === index) selectedIndex.value = queue.value.length ? 0 : -1;
+  else if (selectedIndex.value > index) selectedIndex.value -= 1;
 }
 
-function providerLabel(id: ProviderId): string {
-  return t(getProvider(id).i18nKey);
+function select(index: number) {
+  pinned.value = undefined;
+  selectedIndex.value = index;
 }
+
+function clearQueue() {
+  for (const item of queue.value) {
+    if (item.previewUrl) {
+      URL.revokeObjectURL(item.previewUrl);
+      previews.delete(item.previewUrl);
+    }
+  }
+  queue.value = [];
+  selectedIndex.value = -1;
+  pinned.value = undefined;
+  latest.value = undefined;
+}
+
+function openHistory(entry: HistoryEntry) {
+  pinned.value = {
+    url: entry.url,
+    pageUrl: entry.pageUrl,
+    provider: entry.provider,
+    name: entry.name,
+    size: entry.size,
+    mime: entry.mime,
+  };
+  selectedIndex.value = -1;
+  drawer.value = '';
+}
+
+const activeItem = computed<QueueItem | undefined>(() =>
+  selectedIndex.value >= 0 ? queue.value[selectedIndex.value] : undefined,
+);
+const activeResult = computed<UploadResult | undefined>(
+  () => pinned.value ?? activeItem.value?.result ?? latest.value,
+);
+const doneResults = computed<UploadResult[]>(() =>
+  queue.value.filter((item) => item.status === 'done' && item.result).map((item) => item.result!),
+);
+const previewUrl = computed(() => activeItem.value?.previewUrl);
+const activeProvider = computed(() => getProvider(activeResult.value?.provider ?? provider.value));
+const compressedFrom = computed<string | null>(() => {
+  if (!activeItem.value || config.value.settings.format !== 'webp') return null;
+  const type = activeItem.value.file.type;
+  const from = (type || '').split('/')[1]?.toUpperCase();
+  return from && from !== 'WEBP' ? from : null;
+});
 
 /* 整窗拖拽：拖到面板任意位置都能上传；DropZone 内部会阻止冒泡，避免重复添加。 */
 function hasFiles(event: DragEvent): boolean {
   return Array.from(event.dataTransfer?.types ?? []).includes('Files');
 }
-
 function onDragEnter(event: DragEvent) {
   if (!hasFiles(event)) return;
   dragDepth.value += 1;
+  dragCount.value = Math.max(dragCount.value, event.dataTransfer?.items.length ?? 0);
 }
-
 function onDragOver(event: DragEvent) {
   if (!hasFiles(event)) return;
   event.preventDefault();
 }
-
 function onDragLeave(event: DragEvent) {
   if (!hasFiles(event)) return;
   dragDepth.value = Math.max(0, dragDepth.value - 1);
 }
-
 function onWindowDrop(event: DragEvent) {
   if (!hasFiles(event)) return;
   event.preventDefault();
   dragDepth.value = 0;
+  dragCount.value = 0;
   const files = Array.from(event.dataTransfer?.files ?? []).filter((file) => file.type.startsWith('image/'));
   if (files.length) onFiles(files);
+}
+function onPickInput(event: Event) {
+  const files = Array.from((event.target as HTMLInputElement).files ?? []);
+  (event.target as HTMLInputElement).value = '';
+  if (files.length) onFiles(files);
+}
+function pickFiles() {
+  fileInput.value?.click();
 }
 
 onMounted(() => {
@@ -169,7 +225,6 @@ onMounted(() => {
   window.addEventListener('drop', onWindowDrop);
   if (isMock) notify(t('hint.mock'));
 });
-
 onUnmounted(() => {
   window.removeEventListener('dragenter', onDragEnter);
   window.removeEventListener('dragover', onDragOver);
@@ -183,72 +238,152 @@ onUnmounted(() => {
 
 <template>
   <div class="ih-app">
+    <!-- 顶栏 -->
     <header class="ih-header">
       <div class="ih-brand">
-        <span class="brand-badge">🖼️</span>
-        <span class="brand-title">{{ t('appName') }}<span class="brand-sub">Image Host</span></span>
-        <span class="ih-tagline">{{ t('tagline') }}</span>
+        <svg class="ih-logo" viewBox="0 0 28 28" fill="none" aria-hidden="true">
+          <rect x="2" y="4" width="24" height="20" rx="3" stroke="currentColor" stroke-width="1.5" />
+          <circle cx="9" cy="10.5" r="2" fill="currentColor" />
+          <path d="M3 21l6.5-6 4.5 4 4-3 7 5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+        </svg>
+        <span class="brand-title">{{ t('appName') }}</span>
+        <span class="brand-sub">ImageHost</span>
       </div>
       <span class="ih-spacer" />
       <ProviderPicker v-model="provider" :config="config" />
-      <button class="btn mini" :title="t('action.settings')" @click="showSettings = true">⚙</button>
+      <nav class="ih-header-links">
+        <button class="ih-link" @click="drawer = 'history'">{{ t('ui.tabHistory') }}</button>
+        <span class="ih-link-dot">·</span>
+        <button class="ih-link" @click="drawer = 'settings'">{{ t('ui.tabSettings') }}</button>
+      </nav>
     </header>
 
-    <main class="ih-main">
-      <section class="ih-column">
-        <div class="ih-banner">{{ t('privacyNote') }}</div>
-        <div class="ih-banner warn" v-if="provider === 'catbox'">{{ t('hint.catboxNotice') }}</div>
-        <div class="ih-card">
-          <div>
-            <div class="ih-card-title">{{ t('label.upload') }}</div>
-            <div class="eyebrow" style="margin: 4px 0 0 12px">{{ t('label.uploadHint') }}</div>
+    <div class="ih-divider" />
+
+    <!-- 主舞台区 -->
+    <main class="ih-stage">
+      <section class="ih-stage-left">
+        <div class="ih-canvas" :class="{ 'is-active': dragDepth > 0 }">
+          <template v-if="activeResult">
+            <img v-if="previewUrl" class="ih-canvas-photo" :src="previewUrl" alt="" />
+            <svg v-else class="ih-canvas-art" viewBox="0 0 688 445" fill="none" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+              <rect width="688" height="445" fill="var(--ih-surface)" />
+              <g stroke="var(--ih-border-soft)" stroke-width="1">
+                <path d="M0 89h688M0 178h688M0 267h688M0 356h688M138 0v445M275 0v445M413 0v445M550 0v445" />
+              </g>
+              <rect x="144" y="72" width="400" height="300" rx="10" fill="var(--ih-bg)" stroke="var(--ih-border)" stroke-width="1.5" />
+              <rect x="160" y="88" width="368" height="268" rx="6" fill="var(--ih-active)" />
+              <circle cx="450" cy="150" r="30" fill="var(--ih-warn)" opacity=".55" />
+              <path d="M160 310l90-80 65 55 60-42 153 67v46H160z" fill="var(--ih-accent)" opacity=".55" />
+              <path d="M160 336l110-60 70 42 80-30 108 48v20H160z" fill="var(--ih-accent)" opacity=".8" />
+            </svg>
+            <span class="ih-count-pill">{{ selectedIndex >= 0 ? selectedIndex + 1 : 1 }} / {{ Math.max(queue.length, 1) }}</span>
+          </template>
+          <DropZone v-else @pick="pickFiles" @files="onFiles" />
+
+          <div v-if="dragDepth > 0" class="drag-hint">
+            <svg viewBox="0 0 28 28" fill="none" aria-hidden="true">
+              <path d="M14 20V8m0 0l-5 5m5-5l5 5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+              <path d="M6 20v1a3 3 0 003 3h10a3 3 0 003-3v-1" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+            </svg>
+            <span class="main">{{ t('drop.overlayTitle') }}</span>
+            <span class="sub">{{ dragCount ? t('ui.dragAddHint', { n: dragCount }) : t('drop.overlayHint') }}</span>
           </div>
-          <DropZone @files="onFiles" />
-          <OptionsBar v-model="config" />
-          <button class="btn primary" :disabled="queue.every((item) => item.status !== 'pending')" @click="processQueue">
-            {{ t('action.upload') }} →
-          </button>
         </div>
-        <div class="ih-card">
-          <div class="ih-card-title">
-            {{ t('queue.title') }} <span class="count">{{ queue.length }}</span>
-          </div>
-          <UploadQueue :items="queue" @retry="retry" @remove="remove" />
+
+        <div class="ih-stage-meta" v-if="activeResult">
+          <span>{{ activeResult?.name }} · {{ formatBytes(activeResult?.size ?? 0) }} · {{ t(activeProvider.i18nKey) }}</span>
+          <span v-if="compressedFrom" class="dim">{{ t('ui.compressedFrom', { from: compressedFrom }) }}</span>
+        </div>
+        <div class="ih-stage-meta" v-else>
+          <span>{{ t('ui.stageEmpty') }}</span>
+          <span class="dim">{{ t('ui.stageEmptyHint') }}</span>
         </div>
       </section>
 
-      <section class="ih-column">
-        <div class="ih-card">
-          <div class="ih-card-title">{{ t('results.title') }}</div>
-          <ResultLinks :result="latest" :format="config.settings.linkFormat" @copied="notify(t('notify.copied'))" />
+      <aside class="ih-result">
+        <ResultLinks
+          :result="activeResult"
+          :format="config.settings.linkFormat"
+          :all-results="doneResults"
+          @copied="notify(t('notify.copied'))"
+        />
+      </aside>
+    </main>
+
+    <div class="ih-divider" />
+
+    <!-- 底部横向胶片带 -->
+    <section class="ih-film">
+      <div class="ih-film-head">
+        <span class="ih-section-title">{{ t('ui.queueTitle') }}</span>
+        <span class="count">{{ queue.length }}</span>
+        <span class="ih-spacer" />
+        <span class="actions">
+          <button v-if="history.length" @click="drawer = 'history'">{{ t('ui.tabHistory') }}</button>
+          <button class="danger" :disabled="queue.length === 0" @click="clearQueue">{{ t('action.clear') }}</button>
+        </span>
+      </div>
+      <UploadQueue
+        :items="queue"
+        :selected="selectedIndex"
+        @select="select"
+        @retry="retry"
+        @remove="remove"
+        @add="pickFiles"
+      />
+    </section>
+
+    <div class="ih-divider" />
+
+    <!-- 底部状态栏 -->
+    <footer class="ih-status">
+      <span>{{ t('ui.footerHint') }}</span>
+      <span class="ih-spacer" />
+      <span class="params">{{ t('ui.params', { rule: config.settings.filenameRule }) }}</span>
+      <span class="dot" />
+      <span class="version">v0.1.1</span>
+    </footer>
+
+    <!-- 抽屉：历史 / 设置 -->
+    <div v-if="drawer" class="ih-drawer-mask" @click.self="drawer = ''">
+      <div class="ih-drawer">
+        <div class="ih-drawer-head">
+          <span class="ih-drawer-title">{{ t(drawer === 'history' ? 'history.title' : 'settings.title') }}</span>
+          <button class="ih-icon-btn" :title="t('ui.tabHistory')" @click="drawer = ''">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+              <path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+            </svg>
+          </button>
         </div>
-        <div class="ih-card">
-          <div class="ih-card-title">
-            {{ t('history.title') }} <span class="count">{{ history.length }}</span>
-          </div>
+        <div class="segmented">
+          <button :class="{ active: drawer === 'history' }" @click="drawer = 'history'">{{ t('ui.tabHistory') }}</button>
+          <button :class="{ active: drawer === 'settings' }" @click="drawer = 'settings'">{{ t('ui.tabSettings') }}</button>
+        </div>
+        <div class="ih-drawer-body">
           <HistoryPanel
+            v-if="drawer === 'history'"
             :entries="history"
+            @open="openHistory"
             @remove="(id) => (history = removeHistory(id))"
             @clear="history = clearHistory()"
           />
+          <SettingsPanel v-else v-model="config" />
         </div>
-        <div class="ih-muted footer-note">{{ t('label.currentProvider') }}: {{ providerLabel(provider) }}</div>
-      </section>
-    </main>
-
-    <div v-if="dragDepth > 0" class="global-drop">
-      <div class="global-drop-inner">
-        <div class="gd-icon">⬇</div>
-        <div class="gd-title">{{ t('drop.overlayTitle') }}</div>
-        <div class="gd-hint">{{ t('drop.overlayHint') }}</div>
+        <div class="ih-drawer-foot">
+          <button
+            v-if="drawer === 'history'"
+            class="btn mini danger"
+            :disabled="history.length === 0"
+            @click="history = clearHistory()"
+          >{{ t('ui.clearHistory') }}</button>
+          <span v-else />
+          <button class="btn primary" @click="drawer = ''">{{ t('ui.done') }}</button>
+        </div>
       </div>
     </div>
 
-    <SettingsPanel v-if="showSettings" v-model="config" @close="showSettings = false" />
+    <input ref="fileInput" type="file" accept="image/*" multiple hidden @change="onPickInput" />
     <div v-if="toast" class="toast">{{ toast }}</div>
   </div>
 </template>
-
-<style scoped>
-.footer-note { text-align: right; padding-right: 3px; }
-</style>

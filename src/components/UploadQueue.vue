@@ -3,35 +3,60 @@ import type { QueueItem } from '../types.ts';
 import { formatBytes } from '../format.ts';
 import { useI18n } from '../i18n.ts';
 
-defineProps<{ items: QueueItem[] }>();
-const emit = defineEmits<{ retry: [number]; remove: [number] }>();
+const props = defineProps<{ items: QueueItem[]; selected: number }>();
+const emit = defineEmits<{ select: [number]; retry: [number]; remove: [number]; add: [] }>();
 const { t } = useI18n();
 
 function statusLabel(item: QueueItem): string {
   if (item.status === 'uploading') return t('status.uploading');
-  if (item.status === 'done') return t('status.done');
-  if (item.status === 'error') return t('status.error');
+  if (item.status === 'done') return `${t('status.done')} · ${formatBytes(item.size)}`;
+  if (item.status === 'error') return `${t('status.error')}${item.errorKey ? ' · ' + t(item.errorKey) : ''}`;
   return t('status.pending');
+}
+function statusClass(item: QueueItem): string {
+  if (item.status === 'done' && props.selected < 0) return 'selected';
+  return item.status;
 }
 </script>
 
 <template>
-  <div v-if="items.length === 0" class="empty">{{ t('queue.empty') }}</div>
-  <div v-else class="queue">
-    <div v-for="(item, index) in items" :key="item.id" class="queue-item">
+  <div v-if="items.length === 0" class="film-strip">
+    <div class="film-placeholder">{{ t('queue.empty') }}</div>
+    <button class="film-add" @click="emit('add')">{{ t('ui.addImage') }}</button>
+    <span class="ih-spacer" />
+    <span class="film-hint">{{ t('ui.filmHint') }}</span>
+  </div>
+  <div v-else class="film-strip">
+    <button
+      v-for="(item, index) in items"
+      :key="item.id"
+      class="film-item"
+      :class="{ selected: selected === index }"
+      :title="`${item.name} · ${formatBytes(item.size)}`"
+      @click="emit('select', index)"
+    >
       <img v-if="item.previewUrl" class="thumb" :src="item.previewUrl" alt="" />
-      <div v-else class="thumb" />
-      <div class="info">
-        <div class="name">{{ item.name }}</div>
-        <div class="sub">
-          {{ formatBytes(item.size) }}
-          <span class="status-pill" :class="item.status"><span class="status-dot" :class="item.status" />{{ statusLabel(item) }}</span>
-        </div>
-        <div v-if="item.status === 'uploading'" class="queue-progress" />
-        <div v-if="item.errorKey" class="queue-error">{{ t(item.errorKey) }} {{ item.errorMessage ?? '' }}</div>
-      </div>
-      <button v-if="item.status === 'error'" class="btn mini" @click="emit('retry', index)">{{ t('action.retry') }}</button>
-      <button class="btn mini ghost" @click="emit('remove', index)">×</button>
-    </div>
+      <svg v-else class="thumb" viewBox="0 0 128 40" fill="none" aria-hidden="true">
+        <rect width="128" height="40" rx="5" fill="var(--ih-surface-2)" />
+        <path d="M52 13l5-5 5 5m-5-5v14" stroke="var(--ih-text-3)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+      </svg>
+      <span v-if="item.status === 'uploading'" class="bar"><i /></span>
+      <button
+        v-if="item.status === 'error'"
+        class="retry"
+        :title="t('action.retry')"
+        @click.stop="emit('retry', index)"
+      >{{ t('action.retry') }}</button>
+      <button
+        v-else
+        class="remove"
+        :title="t('action.clear')"
+        @click.stop="emit('remove', index)"
+      >×</button>
+      <span class="status" :class="statusClass(item)">{{ statusLabel(item) }}</span>
+    </button>
+    <button class="film-add" @click="emit('add')">{{ t('ui.addImage') }}</button>
+    <span class="ih-spacer" />
+    <span class="film-hint">{{ t('ui.filmHint') }}</span>
   </div>
 </template>

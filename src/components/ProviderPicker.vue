@@ -10,11 +10,13 @@ const { t } = useI18n();
 
 const groups: ProviderGroup[] = ['free', 'token', 'custom'];
 const options = computed(() =>
-  groups.map((group) => ({
-    group,
-    label: t(`group.${group}`),
-    items: providersByGroup(group).filter((provider) => isProviderEnabled(props.config, provider.id)),
-  })).filter((item) => item.items.length > 0),
+  groups
+    .map((group) => ({
+      group,
+      label: t(`group.${group}`),
+      items: providersByGroup(group).filter((provider) => isProviderEnabled(props.config, provider.id)),
+    }))
+    .filter((item) => item.items.length > 0),
 );
 
 function onChange(event: Event) {
@@ -23,18 +25,17 @@ function onChange(event: Event) {
 </script>
 
 <template>
-  <div class="provider-picker">
-    <label class="ih-muted" for="provider">{{ t('label.provider') }}</label>
-    <select id="provider" class="ih-select" :value="modelValue" @change="onChange">
+  <div class="provider-chip">
+    <span class="chip-dot" />
+    <select class="chip-select" :value="modelValue" :title="t('label.provider')" @change="onChange">
       <optgroup v-for="group in options" :key="group.group" :label="group.label">
         <option v-for="provider in group.items" :key="provider.id" :value="provider.id">
           {{ t(provider.i18nKey) }} · {{ t(provider.retentionKey) }}
         </option>
       </optgroup>
     </select>
+    <svg class="chip-chevron" viewBox="0 0 12 12" fill="none" aria-hidden="true">
+      <path d="M3 4.5L6 7.5l3-3" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" />
+    </svg>
   </div>
 </template>
-
-<style scoped>
-.provider-picker { display: flex; align-items: center; gap: 8px; }
-</style>

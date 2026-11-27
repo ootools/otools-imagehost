@@ -108,6 +108,7 @@
   "error.http": "图床返回错误状态码",
   "error.parse": "图床返回的数据格式无法识别",
   "error.config": "缺少必要的配置项，请在设置中补全",
+  "error.not_image": "只支持图片文件（PNG / JPG / WEBP / GIF 等）",
   "error.too_large": "文件过大，超过该图床或插件的限制",
   "error.unsupported": "当前图床不支持该操作",
   "error.host_http_unavailable": "宿主 HTTP 通道不可用，请升级 OTools 或检查插件运行环境",

@@ -37,6 +37,7 @@
   "error.http": "El destino devolvió un error",
   "error.parse": "No se pudo interpretar la respuesta",
   "error.config": "Faltan ajustes obligatorios",
+  "error.not_image": "Solo se admiten imágenes (PNG, JPG, WEBP, GIF, …)",
   "error.too_large": "Archivo demasiado grande",
   "hint.mock": "Modo vista previa: las subidas son simuladas",
   "notify.success": "Subida completada",

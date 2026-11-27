@@ -37,6 +37,7 @@
   "error.http": "أعادت الوجهة خطأ",
   "error.parse": "تعذرت قراءة الاستجابة",
   "error.config": "إعدادات مطلوبة مفقودة",
+  "error.not_image": "الصور فقط مدعومة (PNG / JPG / WEBP / GIF ...)",
   "error.too_large": "الملف كبير جدًا",
   "hint.mock": "وضع المعاينة: الرفع محاكى",
   "notify.success": "اكتمل الرفع",

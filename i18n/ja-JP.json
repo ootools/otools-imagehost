@@ -37,6 +37,7 @@
   "error.http": "保存先がエラーを返しました",
   "error.parse": "応答を解析できませんでした",
   "error.config": "必要な設定が不足しています",
+  "error.not_image": "画像ファイルのみ対応しています（PNG / JPG / WEBP / GIF など）",
   "error.too_large": "ファイルが大きすぎます",
   "hint.mock": "プレビューモード：アップロードはシミュレーションです",
   "notify.success": "アップロード完了",

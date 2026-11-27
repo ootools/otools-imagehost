@@ -37,6 +37,7 @@
   "error.http": "저장소가 오류를 반환했습니다",
   "error.parse": "응답을 해석할 수 없습니다",
   "error.config": "필수 설정이 누락되었습니다",
+  "error.not_image": "이미지 파일만 지원합니다(PNG / JPG / WEBP / GIF 등)",
   "error.too_large": "파일이 너무 큽니다",
   "hint.mock": "미리보기 모드: 업로드는 시뮬레이션입니다",
   "notify.success": "업로드 완료",

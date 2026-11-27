@@ -108,6 +108,7 @@
   "error.http": "The image host returned an error status",
   "error.parse": "Could not understand the response from the image host",
   "error.config": "Missing required settings — open the settings panel",
+  "error.not_image": "Only image files are supported (PNG / JPG / WEBP / GIF, etc.)",
   "error.too_large": "File exceeds the size limit of this host or plugin",
   "error.unsupported": "This operation is not supported by the selected host",
   "error.host_http_unavailable": "Host HTTP bridge unavailable — update OTools or check the plugin runtime",

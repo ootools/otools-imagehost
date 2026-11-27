@@ -10,6 +10,7 @@ import { uploadOne } from './upload.ts';
 import { getProvider } from './providers/index.ts';
 import { buildLinks } from './linker.ts';
 import { formatBytes, formatTime } from './format.ts';
+import { filesFromDrag, isFileDrag, isImageFile } from './dnd.ts';
 import { useI18n } from './i18n.ts';
 import ProviderPicker from './components/ProviderPicker.vue';
 import DropZone from './components/DropZone.vue';
@@ -53,8 +54,14 @@ function notify(message: string) {
 
 function onFiles(files: File[]) {
   if (!files.length) return;
+  const accepted = files.filter(isImageFile);
+  if (!accepted.length) {
+    notify(t('error.not_image'));
+    return;
+  }
+  if (accepted.length < files.length) notify(t('error.not_image'));
   const start = queue.value.length;
-  for (const file of files) {
+  for (const file of accepted) {
     const id = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
     const previewUrl = file.type.startsWith('image/') ? URL.createObjectURL(file) : undefined;
     if (previewUrl) previews.add(previewUrl);
@@ -184,29 +191,26 @@ const compressedFrom = computed<string | null>(() => {
   return from && from !== 'WEBP' ? from : null;
 });
 
-/* 整窗拖拽：拖到面板任意位置都能上传；DropZone 内部会阻止冒泡，避免重复添加。 */
-function hasFiles(event: DragEvent): boolean {
-  return Array.from(event.dataTransfer?.types ?? []).includes('Files');
-}
+/* 整窗拖拽兜底；DropZone 会就地接管并阻止冒泡，避免重复添加。 */
 function onDragEnter(event: DragEvent) {
-  if (!hasFiles(event)) return;
+  if (!isFileDrag(event)) return;
   dragDepth.value += 1;
   dragCount.value = Math.max(dragCount.value, event.dataTransfer?.items.length ?? 0);
 }
 function onDragOver(event: DragEvent) {
-  if (!hasFiles(event)) return;
+  if (!isFileDrag(event)) return;
   event.preventDefault();
 }
 function onDragLeave(event: DragEvent) {
-  if (!hasFiles(event)) return;
+  if (!isFileDrag(event)) return;
   dragDepth.value = Math.max(0, dragDepth.value - 1);
 }
 function onWindowDrop(event: DragEvent) {
-  if (!hasFiles(event)) return;
+  if (!isFileDrag(event)) return;
   event.preventDefault();
   dragDepth.value = 0;
   dragCount.value = 0;
-  const files = Array.from(event.dataTransfer?.files ?? []).filter((file) => file.type.startsWith('image/'));
+  const files = filesFromDrag(event);
   if (files.length) onFiles(files);
 }
 function onPickInput(event: Event) {
@@ -342,7 +346,7 @@ onUnmounted(() => {
       <span class="ih-spacer" />
       <span class="params">{{ t('ui.params', { rule: config.settings.filenameRule }) }}</span>
       <span class="dot" />
-      <span class="version">v0.1.1</span>
+      <span class="version">v0.1.2</span>
     </footer>
 
     <!-- 抽屉：历史 / 设置 -->

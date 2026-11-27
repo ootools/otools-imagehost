@@ -37,6 +37,7 @@
   "error.http": "Der Bildhost hat einen Fehler gemeldet",
   "error.parse": "Antwort konnte nicht gelesen werden",
   "error.config": "Erforderliche Einstellungen fehlen",
+  "error.not_image": "Nur Bilddateien werden unterstützt (PNG, JPG, WEBP, GIF, …)",
   "error.too_large": "Datei zu groß",
   "hint.mock": "Vorschaumodus: Uploads sind simuliert",
   "notify.success": "Upload abgeschlossen",

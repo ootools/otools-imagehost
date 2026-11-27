@@ -40,6 +40,21 @@ test('base64 roundtrip with binary bytes', () => {
   assert.deepEqual(Array.from(base64ToBytes(encoded)), Array.from(bytes));
 });
 
+test('bytesToBase64 has no mid-block padding across chunk boundaries', () => {
+  // 宿主用严格的 BASE64_STANDARD.decode()，字符串中间出现 '=' 会报 Invalid symbol。
+  // 以 Node Buffer 的标准 base64（无中间 padding）为权威参考。
+  for (const size of [1, 2, 3, 100, 32766, 32767, 32768, 49152, 49153, 65536, 200000]) {
+    const bytes = new Uint8Array(size);
+    for (let i = 0; i < size; i += 1) bytes[i] = (i * 37 + 11) & 0xff;
+    const encoded = bytesToBase64(bytes);
+    assert.equal(encoded, Buffer.from(bytes).toString('base64'), `size=${size}`);
+    // padding 只允许出现在末尾，且总长度必为 4 的倍数。
+    assert.equal(encoded.length % 4, 0, `length multiple of 4, size=${size}`);
+    const body = encoded.replace(/=+$/, '');
+    assert.equal(body.includes('='), false, `no padding inside, size=${size}`);
+  }
+});
+
 test('base64Url strips padding and uses URL-safe alphabet', () => {
   assert.equal(base64Url(utf8('?>>')), 'Pz4-');
 });

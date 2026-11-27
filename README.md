@@ -47,7 +47,7 @@ npm run test:src     # 逻辑单测（签名/ multipart / 链接 / 配置 / prov
 npm test             # 发布脚本回归测试
 npm run typecheck
 npm run build
-npm run pack         # dist-pack/otools-imagehost-0.1.3.oplg + SHA256SUMS + meta.json
+npm run pack         # dist-pack/otools-imagehost-0.1.4.oplg + SHA256SUMS + meta.json
 npm run preview      # 静态托管 dist/（6585）
 npm run market:preflight
 ```
@@ -56,7 +56,7 @@ npm run market:preflight
 
 ## 发布
 
-仓库需先配三件套：`release` environment、`XYCLOUD_PAT` secret、仓库变量 `OTOOLS_PUBLISH_MARKET=true`。推送轻量标签 `v0.1.3` 触发 `release-plugin.yml`，单合包 `.oplg`（`packageMode=0`）上传 Release 并上架；不要移动已发布过的标签。
+仓库需先配三件套：`release` environment、`XYCLOUD_PAT` secret、仓库变量 `OTOOLS_PUBLISH_MARKET=true`。推送轻量标签 `v0.1.4` 触发 `release-plugin.yml`，单合包 `.oplg`（`packageMode=0`）上传 Release 并上架；不要移动已发布过的标签。
 
 ## 排错
 

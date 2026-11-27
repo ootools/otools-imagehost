@@ -39,10 +39,16 @@ export function hexSha256(data: BytesInput): string {
 
 const BASE64_CHARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
 
-/** 分块编码，避免 String.fromCharCode(...hugeArray) 的调用栈溢出。 */
+/**
+ * 分块编码，避免 String.fromCharCode(...hugeArray) 的调用栈溢出。
+ * chunk 必须是 3 的倍数：base64 每 3 字节编码为 4 字符，若分块边界切断 3 字节组，
+ * 每块会各自补 '='，拼接后字符串中间出现 padding，宿主 BASE64_STANDARD.decode()
+ * 严格解码会报 "Invalid symbol"（大图 >32KB 必现）。
+ */
 export function bytesToBase64(bytes: Uint8Array): string {
   let out = '';
-  const chunk = 0x8000;
+  // 49152 = 3 × 16384，是 3 的倍数且接近原 32KB 分块；只有最后一块可能带尾部 padding。
+  const chunk = 0xC000;
   for (let i = 0; i < bytes.length; i += chunk) {
     const slice = bytes.subarray(i, i + chunk);
     let binary = '';

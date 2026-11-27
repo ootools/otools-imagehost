@@ -5,7 +5,7 @@
   "displayNameCN": "图床",
   "developerName": "OTools",
   "summary": "多图床上传与管理：匿名免费图床、Imgur/SM.MS/GitHub，以及自建阿里云 OSS、腾讯云 COS、七牛云、AWS S3 兼容存储。",
-  "version": "0.1.3",
+  "version": "0.1.4",
   "minOtoolsVersion": "0.9.0",
   "entry": "dist/index.html",
   "devUrl": "http://127.0.0.1:6584",

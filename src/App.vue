@@ -352,7 +352,7 @@ onUnmounted(() => {
       <span class="ih-spacer" />
       <span class="params">{{ t('ui.params', { rule: config.settings.filenameRule }) }}</span>
       <span class="dot" />
-      <span class="version">v0.1.3</span>
+      <span class="version">v0.1.4</span>
     </footer>
 
     <!-- 抽屉：历史 / 设置 -->

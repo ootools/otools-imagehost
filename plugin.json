@@ -19,10 +19,30 @@
     "screenshots/workbench-light.webp",
     "screenshots/workbench-dark.webp"
   ],
-  "key": ["图床", "图片上传", "免费图床", "OSS", "COS", "七牛", "S3", "markdown", "image host"],
+  "key": [
+    "图床",
+    "图片上传",
+    "免费图床",
+    "OSS",
+    "COS",
+    "七牛",
+    "S3",
+    "markdown",
+    "image host"
+  ],
   "openInBrowser": false,
   "openMode": "panel",
   "panelWidth": 1080,
   "panelHeight": 760,
-  "openSourceUrl": "https://github.com/ootools/otools-imagehost"
+  "openSourceUrl": "https://github.com/ootools/otools-imagehost",
+  "pluginData": {
+    "provides": [
+      "imagehost.config.v1",
+      "imagehost.image.v1",
+      "imagehost.local.v1"
+    ],
+    "localOnly": [
+      "imagehost.local.v1"
+    ]
+  }
 }

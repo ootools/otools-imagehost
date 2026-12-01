@@ -151,5 +151,12 @@
   "ui.releaseToAdd": "Release to add · drag out to cancel",
   "ui.filmPendingHint": "These {n} will appear here · drop more anytime",
   "ui.done": "Done",
-  "ui.clearHistory": "Clear all history"
+  "ui.clearHistory": "Clear all history",
+  "storage.loading": "Loading unified storage…",
+  "storage.failed": "Storage is unavailable. Unsaved changes are retained; reload to retry.",
+  "storage.unsupported": "This host does not support unified data storage. Please update it.",
+  "storage.conflict": "Data changed elsewhere. Your changes were not saved; reload before editing.",
+  "storage.reload": "Reload",
+  "storage.localSetup": "Enter and confirm this device’s credentials. Passwords and keys are not synced.",
+  "storage.confirm": "Confirm device settings"
 }

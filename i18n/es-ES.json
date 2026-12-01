@@ -71,5 +71,12 @@
   "ui.releaseToAdd": "Suelta para añadir · arrastra fuera para cancelar",
   "ui.filmPendingHint": "Estas {n} aparecerán aquí · puedes añadir más",
   "ui.done": "Listo",
-  "ui.clearHistory": "Borrar todo el historial"
+  "ui.clearHistory": "Borrar todo el historial",
+  "storage.loading": "Cargando almacenamiento unificado…",
+  "storage.failed": "Almacenamiento no disponible. Los cambios sin guardar se conservan; vuelve a cargar.",
+  "storage.unsupported": "Este anfitrión no admite el almacenamiento unificado. Actualízalo.",
+  "storage.conflict": "Los datos cambiaron en otro lugar. No se guardaron los cambios; vuelve a cargar antes de editar.",
+  "storage.reload": "Volver a cargar",
+  "storage.localSetup": "Introduce y confirma las credenciales del dispositivo. Las contraseñas y claves no se sincronizan.",
+  "storage.confirm": "Confirmar configuración local"
 }

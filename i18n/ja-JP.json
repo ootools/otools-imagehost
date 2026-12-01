@@ -71,5 +71,12 @@
   "ui.releaseToAdd": "離して追加 · ウィンドウ外でキャンセル",
   "ui.filmPendingHint": "この {n} 枚がここに並びます · さらにドロップ可能",
   "ui.done": "完了",
-  "ui.clearHistory": "履歴をすべてクリア"
+  "ui.clearHistory": "履歴をすべてクリア",
+  "storage.loading": "統合ストレージを読み込み中…",
+  "storage.failed": "ストレージを利用できません。未保存の変更は保持されています。再読み込みしてください。",
+  "storage.unsupported": "このホストは統合データ保存に対応していません。更新してください。",
+  "storage.conflict": "別の場所でデータが変更されました。保存されていません。再読み込みしてください。",
+  "storage.reload": "再読み込み",
+  "storage.localSetup": "この端末の認証情報を入力して確認してください。パスワードと鍵は同期されません。",
+  "storage.confirm": "端末設定を確認"
 }

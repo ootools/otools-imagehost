@@ -466,3 +466,6 @@ a:hover { text-decoration: underline; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+.ih-storage-notice { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 14px; font-size: 12px; background: var(--bg-secondary, Canvas); color: var(--text-secondary, CanvasText); border-bottom: 1px solid var(--border-color, #8884); }
+.ih-storage-fields { border: 0; padding: 0; margin: 0; min-width: 0; }

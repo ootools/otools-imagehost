@@ -71,5 +71,12 @@
   "ui.releaseToAdd": "Loslassen zum Hinzufügen · Herausziehen zum Abbrechen",
   "ui.filmPendingHint": "Diese {n} erscheinen hier · Weitere jederzeit möglich",
   "ui.done": "Fertig",
-  "ui.clearHistory": "Gesamten Verlauf löschen"
+  "ui.clearHistory": "Gesamten Verlauf löschen",
+  "storage.loading": "Einheitlichen Speicher laden…",
+  "storage.failed": "Speicher nicht verfügbar. Ungespeicherte Änderungen bleiben erhalten. Bitte neu laden.",
+  "storage.unsupported": "Dieser Host unterstützt den einheitlichen Datenspeicher nicht. Bitte aktualisieren.",
+  "storage.conflict": "Daten wurden andernorts geändert. Änderungen nicht gespeichert; vor dem Bearbeiten neu laden.",
+  "storage.reload": "Neu laden",
+  "storage.localSetup": "Zugangsdaten dieses Geräts eingeben und bestätigen. Passwörter und Schlüssel werden nicht synchronisiert.",
+  "storage.confirm": "Geräteeinstellungen bestätigen"
 }

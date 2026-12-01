@@ -151,5 +151,12 @@
   "ui.releaseToAdd": "松开即可添加 · 拖出窗口取消",
   "ui.filmPendingHint": "松开后这 {n} 张会排列在这里 · 可继续拖入更多",
   "ui.done": "完成",
-  "ui.clearHistory": "清空全部历史"
+  "ui.clearHistory": "清空全部历史",
+  "storage.loading": "正在读取统一存储…",
+  "storage.failed": "存储不可用，未保存的更改已保留。请重试加载。",
+  "storage.unsupported": "当前宿主不支持统一数据存储，请升级宿主。",
+  "storage.conflict": "数据已在其他位置修改，本次更改未保存。请重新加载后编辑。",
+  "storage.reload": "重新加载",
+  "storage.localSetup": "请填写此设备的凭据并确认；密码和密钥不会同步。",
+  "storage.confirm": "确认此设备配置"
 }

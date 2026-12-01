@@ -2,8 +2,10 @@
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import type { HistoryEntry, PluginConfig, ProviderId, QueueItem, UploadResult } from './types.ts';
 import { UploadError } from './types.ts';
-import { loadConfig, saveConfig } from './config.ts';
-import { addHistory, clearHistory, loadHistory, newEntryId, removeHistory } from './history.ts';
+import { defaultConfig } from './config.ts';
+import { createImagehostStore, hostDataApi } from './dataStore.ts';
+import { createPreviewDataApi } from './mock/store.ts';
+import { newEntryId } from './history.ts';
 import { createDefaultTransport } from './transport.ts';
 import { mockResolverFromLocation } from './mock/data.ts';
 import { uploadOne } from './upload.ts';
@@ -20,8 +22,12 @@ import HistoryPanel from './components/HistoryPanel.vue';
 import SettingsPanel from './components/SettingsPanel.vue';
 
 const { t } = useI18n();
-const config = ref<PluginConfig>(loadConfig());
-const history = ref<HistoryEntry[]>(loadHistory());
+const config = ref<PluginConfig>(defaultConfig());
+const history = ref<HistoryEntry[]>([]);
+const storageReady = ref(false);
+const storageLoading = ref(false);
+const storageError = ref('');
+const needsLocalSetup = ref(false);
 const provider = ref<ProviderId>(config.value.defaultProvider);
 const queue = ref<QueueItem[]>([]);
 const latest = ref<UploadResult | undefined>();
@@ -44,7 +50,45 @@ const transport = createDefaultTransport(isMock ? mockResolverFromLocation() : u
 const previews = new Set<string>();
 let toastTimer: ReturnType<typeof setTimeout> | undefined;
 
-watch(config, (value) => saveConfig(value), { deep: true });
+let store: ReturnType<typeof createImagehostStore> | undefined;
+function persistence() {
+  if (!store) store = createImagehostStore(isMock ? createPreviewDataApi() : hostDataApi(), isMock ? undefined : window.localStorage);
+  return store;
+}
+function reportStorageError(error: unknown) {
+  const code = (error as {code?: string})?.code;
+  storageError.value = t(code === 'conflict' ? 'storage.conflict' : code === 'unsupported' ? 'storage.unsupported' : 'storage.failed');
+}
+async function reloadStorage() {
+  if (storageLoading.value) return;
+  storageLoading.value = true;storageReady.value = false;
+  try {
+    const loaded = await persistence().initialize();
+    config.value = loaded.config;history.value = loaded.history;provider.value = loaded.config.defaultProvider;
+    needsLocalSetup.value = loaded.needsLocalSetup;storageError.value = '';storageReady.value = true;
+  } catch (error) { reportStorageError(error); }
+  finally { storageLoading.value = false; }
+}
+watch(config, (value) => {
+  if (!storageReady.value || storageError.value) return;
+  void persistence().saveConfig(value).then(saved => { needsLocalSetup.value = saved.needsLocalSetup; }).catch(reportStorageError);
+}, {deep: true, flush: 'sync'});
+async function confirmLocalSetup() {
+  try { const saved = await persistence().saveConfig(config.value, true);needsLocalSetup.value = saved.needsLocalSetup;storageError.value = ''; }
+  catch (error) { reportStorageError(error); }
+}
+async function refreshHistory() {
+  if (!storageReady.value) return;
+  try { history.value = await persistence().listHistory(config.value.settings.historyLimit); }
+  catch (error) { reportStorageError(error); }
+}
+watch(drawer, (value) => { if (value === 'history') void refreshHistory(); });
+async function editHistory(id?: string) {
+  if (!storageReady.value) return;
+  try { if (id === undefined) await persistence().clearHistory();else await persistence().removeHistory(id); }
+  catch (error) { reportStorageError(error); }
+  finally { try { history.value = await persistence().listHistory(config.value.settings.historyLimit); } catch (error) { reportStorageError(error); } }
+}
 
 function notify(message: string) {
   toast.value = message;
@@ -53,6 +97,7 @@ function notify(message: string) {
 }
 
 function onFiles(files: File[]) {
+  if (!storageReady.value || storageError.value) { notify(storageError.value || t('storage.loading'));return; }
   if (!files.length) return;
   const accepted = files.filter(isImageFile);
   if (!accepted.length) {
@@ -80,13 +125,14 @@ async function processQueue() {
       if (item.status !== 'pending') continue;
       item.status = 'uploading';
       try {
+        const savedConfig = await persistence().runtimeConfig();
         const result = await uploadOne({
           file: item.file,
           provider: provider.value,
-          config: config.value,
+          config: savedConfig,
           transport,
           index,
-          compress: config.value.settings.format === 'webp',
+          compress: savedConfig.settings.format === 'webp',
         });
         item.status = 'done';
         item.result = result;
@@ -94,7 +140,8 @@ async function processQueue() {
         latest.value = result;
         pinned.value = undefined;
         if (selectedIndex.value < 0) selectedIndex.value = index;
-        history.value = addHistory(
+        try {
+          history.value = (await persistence().addHistory(
           {
             id: newEntryId(),
             url: result.url,
@@ -105,9 +152,12 @@ async function processQueue() {
             mime: result.mime,
             createdAt: Date.now(),
           },
-          config.value.settings.historyLimit,
-        );
-        notify(t('notify.success'));
+        )).slice(0, savedConfig.settings.historyLimit);
+          notify(t('notify.success'));
+        } catch (error) {
+          // Upload succeeded: keep its result and never retry the upload just because persistence failed.
+          reportStorageError(error);
+        }
       } catch (error) {
         item.status = 'error';
         if (error instanceof UploadError) {
@@ -116,6 +166,7 @@ async function processQueue() {
             ? error.message.slice(0, 200)
             : error.status ? `HTTP ${error.status}` : '';
         } else {
+          if ((error as {code?: string})?.code) reportStorageError(error);
           item.errorKey = 'error.network';
           item.errorMessage = error instanceof Error ? error.message.slice(0, 120) : '';
         }
@@ -225,6 +276,7 @@ function pickFiles() {
 }
 
 onMounted(() => {
+  void reloadStorage();
   window.addEventListener('dragenter', onDragEnter);
   window.addEventListener('dragover', onDragOver);
   window.addEventListener('dragleave', onDragLeave);
@@ -243,7 +295,11 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div class="ih-app">
+  <div class="ih-app" :aria-busy="storageLoading">
+    <div v-if="storageError || !storageReady" class="ih-storage-notice" role="status">
+      <span>{{ storageError || t('storage.loading') }}</span>
+      <button v-if="storageError" class="btn mini" :disabled="storageLoading" @click="reloadStorage">{{ t('storage.reload') }}</button>
+    </div>
     <!-- 顶栏 -->
     <header class="ih-header">
       <div class="ih-brand">
@@ -375,19 +431,25 @@ onUnmounted(() => {
             v-if="drawer === 'history'"
             :entries="history"
             @open="openHistory"
-            @remove="(id) => (history = removeHistory(id))"
-            @clear="history = clearHistory()"
+            @remove="(id) => editHistory(id)"
+            @clear="editHistory()"
           />
-          <SettingsPanel v-else v-model="config" />
+          <div v-else>
+            <div v-if="needsLocalSetup" class="ih-storage-notice">
+              <span>{{ t('storage.localSetup') }}</span>
+              <button class="btn mini" :disabled="!storageReady || !!storageError" @click="confirmLocalSetup">{{ t('storage.confirm') }}</button>
+            </div>
+            <fieldset :disabled="!storageReady || !!storageError" class="ih-storage-fields"><SettingsPanel v-model="config" /></fieldset>
+          </div>
         </div>
         <div class="ih-drawer-foot">
           <button
             v-if="drawer === 'history'"
             class="btn mini danger"
             :disabled="history.length === 0"
-            @click="history = clearHistory()"
+            @click="editHistory()"
           >{{ t('ui.clearHistory') }}</button>
-          <span v-else />
+          <button v-else class="btn mini" :disabled="storageLoading" @click="reloadStorage">{{ t('storage.reload') }}</button>
           <button class="btn primary" @click="drawer = ''">{{ t('ui.done') }}</button>
         </div>
       </div>
